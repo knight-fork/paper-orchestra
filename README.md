@@ -1,4 +1,47 @@
 # <div align="center">🎻 PaperOrchestra: A Multi-Agent Framework for Automated AI Research Paper Writing</div>
+
+> **This is a community fork of [google-research/paper-orchestra](https://github.com/google-research/paper-orchestra)**,
+> adding support for Claude Code, Codex, Antigravity (`agy`) and the Claude API.
+> All credit for PaperOrchestra goes to its authors at Google Cloud AI Research:
+> [PaperOrchestra: A Multi-Agent Framework for Automated AI Research Paper Writing](https://arxiv.org/abs/2604.05018).
+> Please cite their paper. This fork is not affiliated with or endorsed by Google.
+
+## Running with Claude Code, Codex or agy
+
+Install and sign in to the CLI you want to use. No API key is needed for the model; usage counts against that account.
+
+```bash
+pip install -r requirements.txt
+python paper_writing_cli.py \
+  --raw_materials_dir /path/to/raw_materials \
+  --latex_template_dir templates/iclr2025 \
+  --output_dir ./paper_output \
+  --writer_model_name cli/claude \
+  --use_plotting true
+```
+
+| `--writer_model_name` | Backend | Tested |
+|---|---|---|
+| `cli/claude` | Claude Code | full pipeline on a small toy study |
+| `cli/codex` | Codex CLI | text, image, web search, outline stage |
+| `cli/agy` | Antigravity CLI | text, image, web search, outline stage |
+| `claude-opus-5-6` | Claude API (needs credentials) | fake client only |
+
+Append a model to pick one, e.g. `cli/claude/opus`. You also need LaTeX (`pdflatex`, `bibtex`) on your `PATH`.
+
+The toy run produced a 5-page ICLR paper. A bug that left figures out of that run was fixed afterwards and checked on the same plotting code, but not with another full run. Set `SEMANTIC_SCHOLAR_API_KEY` if you can: without it, the toy runs found very few references. Check every citation and number before using a draft.
+
+Differences from the original:
+
+- These backends cannot generate images, so diagrams are drawn with matplotlib code.
+- The command-line backends ignore temperature settings, and read PDFs as extracted text plus page images (first 20 pages).
+- `PAPER_ORCHESTRA_CLI_CONCURRENCY` (default 3) and `PAPER_ORCHESTRA_CLI_TIMEOUT` (default 1800 seconds) limit the CLI calls.
+- The web frontend has not been adapted.
+
+Fixes that apply to any model: stray text above `\\documentclass` is removed, a compile with a broken preamble counts as a failure, and plotting code that closes its own figure is still captured.
+
+---
+
 <div align="center">Yiwen Song<sup>1</sup>, Yale Song<sup>1</sup>, Tomas Pfister<sup>1</sup>, and Jinsung Yoon<sup>1</sup></div>
 <div align="center"><sup>1</sup>Google Cloud AI Research</div>
 <br><br>

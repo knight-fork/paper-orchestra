@@ -218,7 +218,12 @@ def compile_latex(cwd, pdf_file, texfile_name="template", timeout=30):
         "error" in log and "TIMEOUT" in log["error"] for log in execution_logs
     )
 
-    if os.path.exists(source_pdf) and not has_timeout:
+    # pdflatex still writes a PDF of raw macro text when the preamble is broken.
+    broken_preamble = any(
+        "Missing \\begin{document}" in log.get("stdout", "") for log in execution_logs
+    )
+
+    if os.path.exists(source_pdf) and not has_timeout and not broken_preamble:
         try:
             shutil.move(source_pdf, pdf_file)
         except Exception:

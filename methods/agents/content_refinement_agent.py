@@ -32,6 +32,15 @@ from methods.prompts.content_refinement_agent import (
 )
 
 
+def drop_text_before_preamble(tex: str) -> str:
+    """Removes stray model text above \\documentclass, keeping comments and commands."""
+    head, found, rest = tex.partition("\\documentclass")
+    if not found:
+        return tex
+    kept = [l for l in head.splitlines() if l.lstrip().startswith(("%", "\\"))]
+    return "\n".join(kept + [found + rest])
+
+
 class ContentRefinementAgent:
     def __init__(
         self,
@@ -510,9 +519,10 @@ CRITICAL: You are ONLY allowed to make formatting, layout, and spacing adjustmen
 {self.current_tex}
 
 Output the Full Revised LaTeX only, inside a 
-```latex 
-paper_content
-``` 
+```latex
+<the complete LaTeX document, starting at \\documentclass>
+```
+
 block.
 """
 
@@ -531,6 +541,7 @@ block.
                     new_tex = raw_response.split("```latex")[1].split("```")[0].strip()
                 else:
                     new_tex = raw_response.strip()
+                new_tex = drop_text_before_preamble(new_tex)
 
                 candidate_tex_name = f"formatted_candidate_v{fmt_i+1}"
                 candidate_tex_path = os.path.join(

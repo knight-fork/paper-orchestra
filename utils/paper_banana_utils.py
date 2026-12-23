@@ -15,6 +15,7 @@
 import base64
 import io
 import re
+import threading
 import os
 import json
 import matplotlib.pyplot as plt
@@ -289,6 +290,9 @@ Provide your response strictly in the following JSON format.
 # ==========================================
 
 
+_plot_lock = threading.Lock()  # pyplot state is global
+
+
 def execute_plot_code_worker(code_text: str) -> str:
     """
     Independent plot code execution worker:
@@ -299,27 +303,33 @@ def execute_plot_code_worker(code_text: str) -> str:
     match = re.search(r"```python(.*?)```", code_text, re.DOTALL)
     code_clean = match.group(1).strip() if match else code_text.strip()
 
-    plt.switch_backend("Agg")
-    plt.close("all")
-    plt.rcdefaults()
+    with _plot_lock:
+        plt.switch_backend("Agg")
+        plt.close("all")
+        plt.rcdefaults()
 
-    try:
-        exec_globals = {}
-        exec(code_clean, exec_globals)
-        if plt.get_fignums():
-            buf = io.BytesIO()
-            plt.savefig(buf, format="jpeg", bbox_inches="tight", dpi=300)
-            plt.close("all")
+        try:
+            # Some models save and then close the figure, leaving nothing to capture.
+            close = plt.close
+            plt.close = lambda *args, **kwargs: None
+            try:
+                exec(code_clean, {"__name__": "__main__"})
+            finally:
+                plt.close = close
+            if plt.get_fignums():
+                buf = io.BytesIO()
+                plt.savefig(buf, format="jpeg", bbox_inches="tight", dpi=300)
+                plt.close("all")
 
-            buf.seek(0)
-            img_bytes = buf.read()
-            return base64.b64encode(img_bytes).decode("utf-8")
-        else:
+                buf.seek(0)
+                img_bytes = buf.read()
+                return base64.b64encode(img_bytes).decode("utf-8")
+            else:
+                return None
+
+        except Exception as e:
+            print(f"Error executing plot code: {e}")
             return None
-
-    except Exception as e:
-        print(f"Error executing plot code: {e}")
-        return None
 
 
 def identity_parse(response: str):
@@ -653,6 +663,13 @@ def generate_figure_visuals(
     """
     Generates the figure based on the task type.
     """
+    if task_name != "plot" and image_model_name.startswith(("claude", "cli/")):
+        figure_description = (
+            "Draw this as a diagram with boxes, arrows and labels, without a title. "
+            + figure_description
+        )
+        task_name = "plot"
+
     if task_name == "plot":
         prompt_text = f"Use python matplotlib to generate a statistical plot based on the following detailed description: {figure_description}\n Only provide the code without any explanations. Code:"
         contents = [

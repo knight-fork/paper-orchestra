@@ -26,6 +26,8 @@ import threading
 
 import dotenv
 
+from utils.cli_utils import call_cli_with_contents, is_cli_model
+from utils.claude_utils import call_claude_with_contents, is_claude_model
 from utils.common_utils import get_image_mime_type
 
 dot_file = os.path.join(os.path.dirname(__file__), "../.env")
@@ -169,6 +171,18 @@ def call_gemini_with_contents(
     """
     Calls the Gemini API (text-only) with retry logic and exponential backoff.
     """
+
+    if is_cli_model(model_name) or is_claude_model(model_name):
+        backend = call_cli_with_contents if is_cli_model(model_name) else call_claude_with_contents
+        return backend(
+            contents,
+            model_name,
+            max_retries=max_retries,
+            base_interval_sec=base_interval_sec,
+            result_parsing_func=result_parsing_func,
+            generation_configs=generation_configs,
+            check_parsed_response_not_none=check_parsed_response_not_none,
+        )
 
     raw_response = None
     parsed_response = None

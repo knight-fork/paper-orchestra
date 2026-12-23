@@ -51,12 +51,12 @@ def main():
     )
     parser.add_argument(
         "--writer_model_name",
-        default="gemini-3.1-pro-preview",
+        default=None,
         help="LLM for writer and literature agents.",
     )
     parser.add_argument(
         "--reflection_model_name",
-        default="gemini-3.1-pro-preview",
+        default=None,
         help="LLM for reflection agents.",
     )
     parser.add_argument(
@@ -72,12 +72,12 @@ def main():
     )
     parser.add_argument(
         "--plotting_model_name",
-        default="gemini-3.1-pro-preview",
+        default=None,
         help="LLM for the plotting agent.",
     )
     parser.add_argument(
         "--image_model_name",
-        default="gemini-3-pro-image-preview",
+        default=None,
         help="Vision model if required by plotting agent.",
     )
     parser.add_argument(
@@ -88,6 +88,19 @@ def main():
     )
 
     args = parser.parse_args()
+
+    # Unset model names follow the writer model for Claude and CLI backends.
+    args.writer_model_name = args.writer_model_name or "gemini-3.1-pro-preview"
+    writer = args.writer_model_name
+    use_claude = writer.startswith(("claude", "cli/"))
+    default_model = writer if use_claude else "gemini-3.1-pro-preview"
+    args.reflection_model_name = args.reflection_model_name or default_model
+    args.plotting_model_name = args.plotting_model_name or default_model
+    args.image_model_name = args.image_model_name or (
+        writer if use_claude else "gemini-3-pro-image-preview"
+    )
+    if use_claude:
+        os.environ.setdefault("PAPER_ORCHESTRA_FAST_MODEL", writer)
 
     if args.research_cutoff is None:
         args.research_cutoff = datetime.now().strftime("%Y-%m")
